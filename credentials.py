@@ -1,20 +1,18 @@
 """
-credentials.py — Module 4: Verifiable Credentials
-==================================================
+credentials.py -- Module 4: Verifiable Credentials
+===================================================
 A Verifiable Credential (VC) is a tamper-proof digital certificate
 signed with ML-DSA by an Issuer and verifiable by anyone using
-the blockchain — no central authority needed.
+the blockchain -- no central authority needed.
 
 Real-world analogy:
-  - Paper degree certificate    → Verifiable Credential
-  - University stamp/signature  → ML-DSA signature
-  - Checking the university     → Resolving the DID from chain
-  - Fake certificate detection  → Signature verification fails
-
-W3C Verifiable Credentials spec: https://www.w3.org/TR/vc-data-model/
+  - Paper degree certificate    -> Verifiable Credential
+  - University stamp/signature  -> ML-DSA signature
+  - Checking the university     -> Resolving the DID from chain
+  - Fake certificate detection  -> Signature verification fails
 
 Flow:
-  1. ISSUE   : Issuer signs a claim about a Subject → VC created
+  1. ISSUE   : Issuer signs a claim about a Subject -> VC created
   2. STORE   : VC hash anchored on blockchain
   3. PRESENT : Subject presents VC to a Verifier
   4. VERIFY  : Verifier checks ML-DSA signature via chain
@@ -27,8 +25,8 @@ import hashlib
 from dataclasses import dataclass, asdict, field
 from typing      import Optional, List
 
-from pqc_engine  import sign_message, verify_signature, hash_dict
-from blockchain  import Blockchain
+from pqc_engine   import sign_message, verify_signature, hash_dict
+from blockchain   import Blockchain
 from did_registry import DIDRegistry, Identity
 
 
@@ -41,10 +39,10 @@ class VerifiableCredential:
 
     Fields:
         vc_id          : unique credential ID  (vc:pqc:<hash>)
-        type           : what kind of credential  e.g. "UniversityDegree"
+        type           : what kind of credential e.g. "UniversityDegree"
         subject_did    : WHO the claim is about
         issuer_did     : WHO is making the claim
-        claims         : the actual data  e.g. {"degree": "BSc CS"}
+        claims         : the actual data e.g. {"degree": "BSc CS"}
         issued_at      : Unix timestamp
         expires_at     : Unix timestamp (0 = never expires)
         signature_hex  : ML-DSA signature by the Issuer
@@ -71,14 +69,16 @@ class VerifiableCredential:
 
     @classmethod
     def from_dict(cls, d: dict) -> "VerifiableCredential":
-        d = {k: v for k, v in d.items()
-             if k not in ("type", "vc_type")}
+        d = dict(d)
+        vc_type = d.pop("vc_type", None) or d.pop("type", "Unknown")
+        d.pop("type", None)
+        d["type"] = vc_type
         return cls(**d)
 
     def signable_payload(self) -> str:
         """
         The exact string that was signed by the Issuer.
-        Must be deterministic — same VC always gives same string.
+        Must be deterministic -- same VC always gives same string.
         Excludes signature_hex and status (added after signing).
         """
         payload = {
@@ -127,10 +127,10 @@ class VerificationResult:
     Result of verifying a credential.
 
     Fields:
-        is_valid       : True only if ALL checks pass
-        vc_id          : which credential was checked
-        checks         : individual check results
-        reason         : human-readable summary
+        is_valid : True only if ALL checks pass
+        vc_id    : which credential was checked
+        checks   : individual check results
+        reason   : human-readable summary
     """
     is_valid: bool
     vc_id:    str
@@ -156,7 +156,7 @@ class CredentialService:
     """
     Issues, stores, and verifies Verifiable Credentials.
 
-    Works together with DIDRegistry — credentials reference DIDs,
+    Works together with DIDRegistry -- credentials reference DIDs,
     and verification resolves DIDs from the chain to get public keys.
 
     Usage:
@@ -164,11 +164,11 @@ class CredentialService:
 
         # University issues a degree to Alice
         vc = svc.issue(
-            issuer    = university_identity,
+            issuer      = university_identity,
             subject_did = alice.did,
-            vc_type   = "UniversityDegree",
-            claims    = {"degree": "BSc CS", "grade": "First"},
-            valid_days = 3650   # 10 years
+            vc_type     = "UniversityDegree",
+            claims      = {"degree": "BSc CS", "grade": "First"},
+            valid_days  = 3650
         )
 
         # Employer verifies
@@ -197,25 +197,6 @@ class CredentialService:
           3. Sign with issuer's ML-DSA private key
           4. Anchor credential hash on blockchain
           5. Return the signed VC
-
-        Args:
-            issuer      : the Identity issuing this credential
-            subject_did : the DID of who this credential is about
-            vc_type     : type of credential e.g. "UniversityDegree"
-            claims      : dict of claims e.g. {"degree": "BSc CS"}
-            valid_days  : days until expiry (0 = never expires)
-
-        Returns:
-            Signed VerifiableCredential
-
-        Example:
-            vc = svc.issue(
-                issuer      = university,
-                subject_did = alice.did,
-                vc_type     = "UniversityDegree",
-                claims      = {"degree": "BSc CS", "grade": "First"},
-                valid_days  = 3650
-            )
         """
         # Check issuer DID exists on chain
         issuer_doc = self.registry.resolve(issuer.did)
@@ -235,31 +216,31 @@ class CredentialService:
 
         # Generate unique VC ID from content hash
         vc_content = {
-            "issuer":     issuer.did,
-            "subject":    subject_did,
-            "type":       vc_type,
-            "claims":     claims,
-            "issued_at":  issued_at
+            "issuer":    issuer.did,
+            "subject":   subject_did,
+            "type":      vc_type,
+            "claims":    claims,
+            "issued_at": issued_at
         }
         vc_id = "vc:pqc:" + hash_dict(vc_content)[:16]
 
         vc = VerifiableCredential(
-            vc_id        = vc_id,
-            type         = vc_type,
-            subject_did  = subject_did,
-            issuer_did   = issuer.did,
-            claims       = claims,
-            issued_at    = issued_at,
-            expires_at   = expires_at,
-            signature_hex= ""       # filled in after signing
+            vc_id         = vc_id,
+            type          = vc_type,
+            subject_did   = subject_did,
+            issuer_did    = issuer.did,
+            claims        = claims,
+            issued_at     = issued_at,
+            expires_at    = expires_at,
+            signature_hex = ""
         )
 
         # Sign the payload with issuer's ML-DSA private key
-        payload    = vc.signable_payload()
-        sig_result = sign_message(payload, issuer.private_key_hex)
+        payload          = vc.signable_payload()
+        sig_result       = sign_message(payload, issuer.private_key_hex)
         vc.signature_hex = sig_result.signature_hex
 
-        # Anchor on blockchain (store hash + metadata, not the full VC)
+        # Anchor on blockchain
         print(f"\n  Issuing credential: {vc_type}")
         print(f"  Issuer : {issuer.did}")
         print(f"  Subject: {subject_did}")
@@ -271,22 +252,8 @@ class CredentialService:
 
     def verify(self, vc: VerifiableCredential) -> VerificationResult:
         """
-        Verify a Verifiable Credential.
-
-        Runs 5 checks:
-          1. Issuer DID exists on chain
-          2. Issuer DID is not revoked
-          3. Credential is not expired
-          4. Credential is not revoked on-chain
-          5. ML-DSA signature is valid
-
+        Verify a Verifiable Credential -- runs 5 checks.
         All 5 must pass for is_valid = True.
-
-        Args:
-            vc: the VerifiableCredential to verify
-
-        Returns:
-            VerificationResult with detailed check breakdown
         """
         checks = {}
 
@@ -320,9 +287,8 @@ class CredentialService:
         # Overall result
         is_valid = all(checks.values())
 
-        # Build reason string
         if is_valid:
-            reason = "All checks passed — credential is authentic"
+            reason = "All checks passed -- credential is authentic"
         else:
             failed = [k for k, v in checks.items() if not v]
             reason = f"Failed: {', '.join(failed)}"
@@ -338,22 +304,10 @@ class CredentialService:
 
     def revoke_credential(self, vc_id: str,
                           reason: str = "Revoked by issuer") -> bool:
-        """
-        Revoke a credential on-chain.
-
-        Once revoked, verification will fail check 4 (not_revoked).
-        Use this when a credential was issued in error or is outdated.
-
-        Args:
-            vc_id : the credential ID to revoke
-            reason: why it's being revoked
-
-        Returns:
-            True if revocation recorded, False otherwise
-        """
+        """Revoke a credential on-chain."""
         print(f"\n  Revoking credential: {vc_id}")
         self.chain.add_block({
-            "type":         "CREDENTIAL_REVOKE",
+            "type":          "CREDENTIAL_REVOKE",
             "revoked_vc_id": vc_id,
             "reason":        reason,
             "revoked_at":    time.time()
@@ -370,9 +324,9 @@ class CredentialService:
         for block in cred_blocks:
             if block.data.get("subject_did") == subject_did:
                 results.append({
-                    "vc_id":    block.data.get("vc_id"),
-                    "vc_type":  block.data.get("vc_type"),
-                    "issuer":   block.data.get("issuer_did"),
+                    "vc_id":     block.data.get("vc_id"),
+                    "vc_type":   block.data.get("vc_type"),
+                    "issuer":    block.data.get("issuer_did"),
                     "issued_at": block.data.get("issued_at")
                 })
         return results
